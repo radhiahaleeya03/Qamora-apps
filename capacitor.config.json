@@ -1,0 +1,6 @@
+{
+  "appId": "id.qamora.app",
+  "appName": "QAMORA",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}
