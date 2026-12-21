@@ -938,12 +938,12 @@ return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prot
         <button onclick="switchTab('tentang')" class="w-full surface-card rounded-2xl p-3 flex items-center justify-between text-xs font-semibold"><span>Tentang &amp; Sumber Data</span><i data-lucide="chevron-right" class="w-4 h-4 text-moss"></i></button>
         <div class="surface-card rounded-2xl p-4 space-y-3">
           <div class="flex items-center gap-3.5">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-moss to-eucalyptus text-white flex items-center justify-center text-lg font-bold shrink-0" id="profilAvatar">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-moss to-eucalyptus text-white flex items-center justify-center text-lg font-bold shrink-0" id="profilAvatar" onclick="openAvatarPicker()" style="cursor:pointer;overflow:hidden">
               ?
             </div>
             <div class="min-w-0 flex-1">
               <h2 id="profilUserName" class="text-base font-bold truncate">Pengguna</h2>
-              <button onclick="openOnboarding(true)" class="text-xs text-moss font-semibold">Ubah nama</button>
+              <div style="display:flex;gap:14px"><button onclick="openOnboarding(true)" class="text-xs text-moss font-semibold">Ubah nama</button><button onclick="openAvatarPicker()" class="text-xs text-moss font-semibold">Ganti avatar</button></div>
               <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                 <span id="profilRankBadge" class="px-2.5 py-0.5 rounded-full bg-moss text-white text-[11px] font-semibold">
                   Pemula Langit
@@ -1015,6 +1015,14 @@ setInterval(function(){K.forEach(function(k){var v=localStorage.getItem(k);if(v!
       <div id="onbStep2" class="hidden space-y-3"><h2 class="text-lg font-bold font-heading">Izinkan lokasi</h2><p class="text-xs opacity-80">QAMORA memakai lokasimu untuk menghitung tinggi hilal, waktu Magrib, dan kalender di tempatmu. Lokasi hanya dipakai saat aplikasi dibuka dan tetap berjalan offline memakai lokasi terakhir.</p></div>
       <div id="onbStep3" class="hidden space-y-3"><h2 class="text-lg font-bold font-heading">Pengingat ibadah (opsional)</h2><p class="text-xs opacity-80">Notifikasi netral setiap Minggu dan Rabu malam jam 20.00 sebagai pengingat puasa Senin-Kamis. Bisa diubah kapan saja di Profil.</p><button onclick="onbNotif(true)" class="w-full rounded-xl bg-moss text-white text-sm font-semibold py-2.5" style="padding:13px;font-size:15px">Nyalakan pengingat</button></div>
       <button onclick="onbNext()" class="w-full rounded-xl bg-moss text-white text-sm font-semibold py-2.5" style="padding:13px;font-size:15px">Lanjut</button>
+    </div>
+    <div id="avaOverlay" style="position:absolute;top:0;right:0;bottom:0;left:0;z-index:65;display:none;align-items:flex-end;background:rgba(0,0,0,.45)" onclick="if(event.target===this)closeAvatarPicker()">
+      <div style="width:100%;box-sizing:border-box;background:var(--bg-main);color:var(--text-main);border-radius:24px 24px 0 0;padding:20px 18px 26px">
+        <div style="font-weight:700;font-size:16px;margin-bottom:4px">Pilih avatar</div>
+        <div style="font-size:11px;opacity:.7;margin-bottom:14px">Semua avatar ada di dalam aplikasi, tanpa akses galeri atau foto.</div>
+        <div id="avaGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px"></div>
+        <button onclick="closeAvatarPicker()" style="width:100%;margin-top:16px;padding:12px;border-radius:14px;border:1px solid var(--border-subtle);background:transparent;color:var(--text-main);font-size:14px;font-weight:600">Tutup</button>
+      </div>
     </div>
     <div id="toastBanner" style="z-index:70" class="hidden absolute bottom-20 left-4 right-4 bg-soot text-plaster dark:bg-plaster dark:text-soot px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium z-50 flex items-center justify-between">
       <span id="toastText"></span>
@@ -2657,8 +2665,10 @@ setInterval(function(){K.forEach(function(k){var v=localStorage.getItem(k);if(v!
     function applyProfile() {
       const p = getProfile(), name = (p && p.name) || 'Pengguna';
       const n = document.getElementById('profilUserName'); if (n) n.textContent = name;
-      const a = document.getElementById('profilAvatar');
-      if (a) a.textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+      const a = document.getElementById('profilAvatar'), av = p && AVATARS[p.avatar];
+      if (!a) return;
+      if (av) { a.style.background = av.bg; a.innerHTML = avSvg(av, '100%'); }
+      else { a.style.background = ''; a.textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?'; }
     }
     const _rp = renderProfilPage; renderProfilPage = function () { _rp(); applyProfile(); };
     let onbStep = 1, onbEdit = false;
@@ -2673,7 +2683,7 @@ setInterval(function(){K.forEach(function(k){var v=localStorage.getItem(k);if(v!
       if (onbStep === 1) {
         const v = document.getElementById('onbName').value.trim();
         if (!v) { showToast('Isi nama panggilanmu dulu'); return; }
-        try { localStorage.setItem(QP_KEY, JSON.stringify({ name: v.slice(0, 30), since: Date.now() })); } catch (e) { /* abaikan */ }
+        try { localStorage.setItem(QP_KEY, JSON.stringify(Object.assign({}, getProfile() || {}, { name: v.slice(0, 30) }))); } catch (e) { /* abaikan */ }
         applyProfile();
         if (onbEdit) { closeOnb(); showToast('Nama diperbarui'); return; }
         onbStep = 2; renderOnb();
@@ -2727,6 +2737,34 @@ setInterval(function(){K.forEach(function(k){var v=localStorage.getItem(k);if(v!
         ${d('Puasa sunnah', `<p>Senin dan Kamis; Ayyamul Bidh (tanggal 13, 14, 15 setiap bulan Hijriah); enam hari di bulan Syawal; Arafah (9 Zulhijah); dan Asyura (10 Muharam).</p>`)}
         ${d('Sentuhan falak', `<p>Ayyamul Bidh berarti "hari-hari putih", yaitu saat Bulan mendekati purnama sehingga malamnya terang. Bulan Hijriah berumur 29 atau 30 hari karena satu siklus Bulan (sinodis) sekitar 29,53 hari. Awal Ramadan ditentukan lewat hisab dan rukyat hilal; kriteria Neo-MABIMS memakai tinggi hilal minimal 3° dan elongasi minimal 6,4°.</p>`)}
         <p class="text-[10px] text-muted-theme px-1">Ringkasan untuk belajar, bukan fatwa. Cantumkan rujukan lengkap di halaman Tentang & Sumber Data.</p></div>`);
+    }
+    // ===== AVATAR KARAKTER (bawaan aplikasi, tanpa galeri) =====
+    const AVF = (x, y, c = '#2D3536') => `<circle cx="${x - 6}" cy="${y}" r="2.2" fill="${c}"/><circle cx="${x + 6}" cy="${y}" r="2.2" fill="${c}"/><path d="M${x - 3.5} ${y + 4.5}Q${x} ${y + 8} ${x + 3.5} ${y + 4.5}" stroke="${c}" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="${x - 10.5}" cy="${y + 4}" rx="2.8" ry="1.8" fill="#F29C9C" opacity=".75"/><ellipse cx="${x + 10.5}" cy="${y + 4}" rx="2.8" ry="1.8" fill="#F29C9C" opacity=".75"/>`;
+    const AVSTAR = (cx, cy, R, r) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r : R; return (cx + d * Math.cos(a)).toFixed(1) + ',' + (cy + d * Math.sin(a)).toFixed(1); }).join(' ');
+    const AVATARS = {
+      hilal: { name: 'Hilal Mungil', bg: '#2F3E6B', svg: `<mask id="avm"><rect width="64" height="64" fill="#fff"/><circle cx="40" cy="27" r="17" fill="#000"/></mask><circle cx="29" cy="34" r="21" fill="#F7EFD2" mask="url(#avm)"/><path d="M15 33q3-3 6 0" stroke="#2D3536" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M17 40q3 3 6 0" stroke="#2D3536" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="17" cy="37" rx="2.4" ry="1.6" fill="#F29C9C" opacity=".8"/><polygon points="${AVSTAR(50, 15, 5.5, 2.4)}" fill="#FFD866"/><circle cx="49" cy="48" r="1.6" fill="#FFD866"/>` },
+      bintang: { name: 'Bintang Ceria', bg: '#3B4A7A', svg: `<polygon points="${AVSTAR(32, 34, 25, 13)}" fill="#FFD866" stroke="#FFD866" stroke-width="5" stroke-linejoin="round"/>${AVF(32, 34)}` },
+      mentari: { name: 'Mentari Mungil', bg: '#FFE7B8', svg: [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<line x1="32" y1="9" x2="32" y2="15" stroke="#F5A623" stroke-width="3.5" stroke-linecap="round" transform="rotate(${a} 32 32)"/>`).join('') + `<circle cx="32" cy="32" r="15" fill="#FFC93C"/>${AVF(32, 31)}` },
+      saturnus: { name: 'Saturnus', bg: '#2F3E6B', svg: `<ellipse cx="32" cy="34" rx="27" ry="8" fill="none" stroke="#F6D58E" stroke-width="3" transform="rotate(-18 32 34)"/><circle cx="32" cy="32" r="16" fill="#B9A6E8"/><path d="M12 38q20 8 40-6" stroke="#F6D58E" stroke-width="3" fill="none" stroke-linecap="round"/>${AVF(32, 29)}` },
+      bumi: { name: 'Bumi Ramah', bg: '#CDEBF5', svg: `<circle cx="32" cy="32" r="21" fill="#5AA9E6"/><path d="M17 24q5-6 10-2t-2 8q-6 2-8-6zM40 38q6-2 8 3t-6 7q-5-3-2-10z" fill="#7BCB8B"/>${AVF(32, 32)}` },
+      astronot: { name: 'Astronot', bg: '#20294F', svg: `<line x1="32" y1="8" x2="32" y2="14" stroke="#E8ECF4" stroke-width="2.5" stroke-linecap="round"/><circle cx="32" cy="7" r="2.6" fill="#FF8A8A"/><circle cx="32" cy="34" r="22" fill="#F4F6FB"/><rect x="16" y="22" width="32" height="24" rx="12" fill="#2D3A66"/>${AVF(32, 33, '#F7EFD2')}` },
+      komet: { name: 'Komet', bg: '#2F3E6B', svg: `<path d="M44 20L8 50L36 36Z" fill="#FFD9A0" opacity=".55"/><path d="M45 17L16 56L40 38Z" fill="#FFD9A0" opacity=".3"/><circle cx="40" cy="27" r="14" fill="#FFB86B"/>${AVF(40, 26)}` },
+      astrolabe: { name: 'Astrolabe', bg: '#F2E6C8', svg: `<circle cx="32" cy="10" r="4.5" fill="none" stroke="#B07D3A" stroke-width="3"/><circle cx="32" cy="35" r="22" fill="#F7D98B" stroke="#B07D3A" stroke-width="3.5"/>` + Array.from({ length: 12 }, (_, i) => `<line x1="32" y1="15.5" x2="32" y2="19" stroke="#B07D3A" stroke-width="2" stroke-linecap="round" transform="rotate(${i * 30} 32 35)"/>`).join('') + AVF(32, 34) }
+    };
+    const avSvg = (av, size) => `<svg viewBox="0 0 64 64" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">${av.svg}</svg>`;
+    function openAvatarPicker() {
+      const p = getProfile() || {}, cur = p.avatar || '';
+      const tile = (id, bg, inner, label) => `<button onclick="setAvatar('${id}')" style="background:none;border:0;padding:0;color:inherit;text-align:center;font-size:10.5px"><div style="width:100%;aspect-ratio:1/1;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${bg};box-sizing:border-box;border:3px solid ${cur === id ? '#697C70' : 'transparent'};font-size:26px;font-weight:700;color:#fff">${inner}</div><div style="margin-top:4px">${label}</div></button>`;
+      const ini = ((p.name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')) || '?';
+      document.getElementById('avaGrid').innerHTML = tile('', 'linear-gradient(135deg,#697C70,#98AA9D)', ini, 'Inisial') + Object.keys(AVATARS).map((k) => tile(k, AVATARS[k].bg, avSvg(AVATARS[k], '100%'), AVATARS[k].name)).join('');
+      document.getElementById('avaOverlay').style.display = 'flex';
+    }
+    function closeAvatarPicker() { document.getElementById('avaOverlay').style.display = 'none'; }
+    function setAvatar(id) {
+      const p = getProfile() || {};
+      if (id) p.avatar = id; else delete p.avatar;
+      try { localStorage.setItem(QP_KEY, JSON.stringify(p)); } catch (e) { /* abaikan */ }
+      applyProfile(); closeAvatarPicker(); showToast('Avatar diperbarui');
     }
     const _ri = renderIbadah; renderIbadah = function () { _ri(); appendPanduan(); };
     function initFinalQamora() {
